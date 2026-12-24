@@ -4,6 +4,45 @@ Log of cleanup and improvement work on this repo. Dated entries, newest on
 top. This is a living doc - keep appending new entries rather than rewriting
 old ones.
 
+## 2026-12-24 - Rebuilt dataset rapid-only and retrained
+
+The owner decided a stylistically consistent, single-time-control dataset
+was more important than the extra ~2% of (non-rapid) examples, so the
+dataset was rebuilt to keep rapid games only and the model was retrained
+from scratch on it.
+
+Dataset:
+- Regenerated `data/chess_data/positions.jsonl` via
+  `prepare_dataset.py --time-class rapid` against
+  `01rishu_all_games.pgn` (1872 rapid games out of 1906 total games in the
+  raw history). `validate_dataset.py` passes with 0 invalid FENs/illegal
+  moves/SAN mismatches and a time-class breakdown of 100% rapid.
+  - Examples: 62,884 -> 61,922 (mixed-time-control -> rapid-only).
+- Rebuilt `data/chess_data/splits/{train,val,test}.jsonl` via
+  `split_dataset.py` (chronological, game-isolated). Game-level isolation
+  still passes.
+  - Train: 49,838 -> 48,876
+  - Val: 6,432 -> 6,568
+  - Test: 6,614 -> 6,478
+
+Training:
+- Retrained `ChessMoveModel` from scratch with `train.py` defaults (batch
+  size 32, lr 0.001, max epochs 30, patience 5) on the new rapid-only
+  splits. Early stopping triggered after epoch 14 (best validation loss at
+  epoch 9, no improvement for 5 epochs after that); best checkpoint saved
+  to `checkpoints/best_model.pt`, replacing the old mixed-time-control
+  checkpoint (previously epoch 11).
+- New test-set accuracy (`evaluate.py`, checkpoint epoch 9):
+  - Top-1: 21.17% -> 18.32%
+  - Top-3: 42.08% -> 40.68%
+  - Top-5: 53.21% -> 51.27%
+  - Accuracy dropped slightly relative to the old mixed-data checkpoint,
+    consistent with training on a smaller, cleaner dataset; the owner opted
+    for this for stylistic consistency over the small accuracy gain from
+    including off-style blitz/bullet/daily games.
+- Updated `README.md`'s Model accuracy table and Data section to describe
+  the rapid-only dataset and new numbers.
+
 ## 2026-12-24
 
 Pre-release cleanup pass before first public push.

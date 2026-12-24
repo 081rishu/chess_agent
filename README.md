@@ -56,9 +56,12 @@ Also included:
 
 The data under `data/chess_data/` is the owner's real chess.com game
 history (raw monthly PGNs, the combined PGN, extracted positions, and
-train/val/test splits). About 98% of the games are rapid (10-minute) time
-control, with a small mix of blitz/bullet/daily. You don't need to run
-`fetch_games.py` yourself unless you want to retrain on different data.
+train/val/test splits). The raw PGN history is about 98% rapid (10-minute)
+time control, with a small mix of blitz/bullet/daily; `positions.jsonl` and
+the splits are built with `prepare_dataset.py --time-class rapid`, so the
+dataset actually trained on is 100% rapid games for a stylistically
+consistent model. You don't need to run `fetch_games.py` yourself unless you
+want to retrain on different data.
 
 ## Model
 
@@ -67,13 +70,14 @@ plus a few residual blocks produce a board embedding, which is combined with
 embeddings of each legal move's from-square, to-square, and promotion piece,
 then scored by a small MLP to pick among the legal candidate moves.
 
-Current checkpoint (`checkpoints/best_model.pt`, epoch 11) on the test split:
+Current checkpoint (`checkpoints/best_model.pt`, epoch 9, trained on the
+rapid-only dataset) on the test split:
 
 | Metric | Accuracy |
 |---|---|
-| Top-1 | 21.17% |
-| Top-3 | 42.08% |
-| Top-5 | 53.21% |
+| Top-1 | 18.32% |
+| Top-3 | 40.68% |
+| Top-5 | 51.27% |
 
 ## Tests
 
