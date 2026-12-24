@@ -107,6 +107,65 @@ Play it interactively from the terminal with
 `python -m chess_agent.engine.play` (`--depth` and `--top-k` to tune the
 search, defaults 2 and 10).
 
+## API
+
+`src/chess_agent/api/` exposes the trained agent over HTTP so a separate
+portfolio website's frontend can POST the current game state and get back
+the agent's chosen move. It's stateless: the server keeps no per-game state,
+the client sends the full list of moves played so far (as UCI strings, from
+the starting position) with every request, and the server replays them onto
+a fresh `chess.Board()` before asking the agent for its move. Sending the
+full move list rather than a bare FEN matters because `select_move`'s
+search uses `board.can_claim_draw()`, which needs real move-stack history.
+
+Install with `pip install -r requirements-api.txt`, then run for local
+development with:
+
+```bash
+uvicorn chess_agent.api.main:app --reload
+```
+
+The model (`checkpoints/best_model.pt`) is loaded once at startup via
+FastAPI's `lifespan` context manager and reused across requests.
+
+Endpoints:
+- `GET /health` - readiness/uptime check. Returns
+  `{"status": "ok", "device": "cuda"}` (or `"cpu"`) once the model is loaded.
+- `POST /move` - request body `{"moves": ["e2e4", "e7e5"], "top_k": 10, "depth": 2}`
+  (`moves` required, can be `[]` for the first move of a game; `top_k`
+  clamped to 1-20 and `depth` clamped to 0-3, both optional, defaulting to
+  `select_move`'s own defaults). Example response:
+  ```json
+  {
+    "move": "g1f3",
+    "san": "Nf3",
+    "fen_after": "rnbqkbnr/pppp1ppp/8/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R b KQkq - 1 2",
+    "game_over": false,
+    "outcome": null
+  }
+  ```
+  Returns HTTP 400 if `moves` contains an illegal move (names the move and
+  its index) or if the position is already game-over after replaying
+  `moves` (no move to make); HTTP 422 if `top_k`/`depth` are outside their
+  allowed ranges.
+
+CORS is controlled by the `CHESS_AGENT_ALLOWED_ORIGINS` environment
+variable (comma-separated origins), defaulting to `"*"` if unset. `"*"` is
+fine for local development but **must** be set to the actual portfolio
+domain(s) before deploying this publicly, so arbitrary websites can't call
+the agent from a browser.
+
+**CPU latency**: with no GPU (`device="cpu"`, the likely case for simple
+production hosting), a single `select_move(top_k=10, depth=2)` call
+averaged **~316 ms** and peaked at **~461 ms** across 5 sample positions
+(measured on the dev machine's CPU; see `CHANGELOG.md` for the full
+numbers). That's comfortably fast enough for a synchronous web request
+(well under a second), so the current defaults don't need to be tuned down
+for a CPU-only deployment. Model loading itself took ~48 ms on CPU (~300 ms
+on CUDA, mostly CUDA context init) at `lifespan` startup, which is small
+enough to not be a cold-start concern even on an auto-sleeping/serverless
+host.
+
 ## Tests
 
 ```bash
@@ -114,8 +173,13 @@ pytest tests/
 ```
 
 Covers time-control classification, board encoding, game-level
-train/val/test isolation, and the search agent's negamax sign convention,
-mate-in-1 finding (both colors), and a known NN-blunder-avoidance case.
+train/val/test isolation, the search agent's negamax sign convention,
+mate-in-1 finding (both colors), a known NN-blunder-avoidance case, and
+(`tests/test_api.py`) the `/health` and `/move` HTTP endpoints, including
+illegal-move rejection, already-game-over rejection, out-of-range
+`top_k`/`depth` rejection, and a round-trip self-consistency check. Running
+the API tests requires `requirements-dev.txt`'s `httpx` (needed by
+`fastapi.testclient.TestClient`).
 
 ## License
 

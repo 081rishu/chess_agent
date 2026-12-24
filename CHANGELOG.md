@@ -4,6 +4,73 @@ Log of cleanup and improvement work on this repo. Dated entries, newest on
 top. This is a living doc - keep appending new entries rather than rewriting
 old ones.
 
+## 2026-12-24 - Added a FastAPI backend (src/chess_agent/api/) to serve the agent over HTTP
+
+Built the first piece of the "play chess vs me" portfolio-site integration:
+a stateless HTTP API in front of the trained agent, so the portfolio
+frontend owns game state and the server just answers "what's the agent's
+move here" per request.
+
+Added:
+- `src/chess_agent/api/schemas.py` - `MoveRequest` (`moves: list[str]`
+  required, `top_k` clamped 1-20, `depth` clamped 0-3, both default to
+  `select_move`'s own defaults of 10/2), `MoveResponse`, `HealthResponse`.
+- `src/chess_agent/api/service.py` - FastAPI-independent game logic:
+  `replay_moves` (replays a UCI move list onto a fresh `chess.Board()`,
+  validating legality at each step) and `make_agent_move` (replay + call
+  `select_move` + push + build the response dict), raising plain
+  `InvalidMoveError`/`GameOverError` exceptions rather than HTTP-specific
+  ones, so this module is unit-testable without the ASGI app.
+- `src/chess_agent/api/main.py` - the FastAPI app. Loads
+  `checkpoints/best_model.pt` once at startup via the `lifespan` context
+  manager (not the deprecated `@app.on_event`), storing the model and
+  `torch.device` on `app.state`. `GET /health` and `POST /move` endpoints;
+  `InvalidMoveError`/`GameOverError` both map to HTTP 400, out-of-range
+  `top_k`/`depth` are rejected by Pydantic as HTTP 422. CORS via
+  `CORSMiddleware`, origins from `CHESS_AGENT_ALLOWED_ORIGINS` (comma-
+  separated env var), defaulting to `"*"` for local dev (must be set to the
+  real portfolio domain in production).
+- `tests/test_api.py` - 8 new tests using `fastapi.testclient.TestClient`
+  as a context manager (so `lifespan` actually runs against the real
+  checkpoint): health check, a fresh-game move, illegal-move-in-history
+  rejection, already-checkmate rejection (fool's mate sequence), out-of-
+  range `top_k`/`depth` rejection, and a round-trip self-consistency check
+  (feed the API's own returned move back into the next request).
+- `requirements-api.txt` (`fastapi==0.168.4`, `uvicorn[standard]==0.58.0`);
+  added `httpx==0.29.0` to `requirements-dev.txt` as a test-only dependency
+  (`fastapi.testclient.TestClient` needs it).
+- `README.md`: new "API" section (endpoints, example request/response, CORS
+  env var, and the CPU latency finding below); test-coverage blurb updated
+  to mention `test_api.py`.
+
+Why the design choices: the request carries the full move list (UCI, from
+the starting position) rather than a bare FEN, because `select_move`'s
+negamax search calls `board.can_claim_draw()`, which depends on the
+`chess.Board`'s actual move-stack history -- a FEN alone loses that, so
+repetition detection would silently degrade if the API accepted FEN-only
+requests.
+
+Verification:
+- `pytest tests/ -v`: **27 passed** (19 pre-existing + 8 new), 0 failed.
+- Started the real server (`uvicorn chess_agent.api.main:app --host
+  127.0.0.1 --port 8008`) and hit it with real `curl` requests (not just
+  `TestClient`):
+  - `GET /health` -> `{"status":"ok","device":"cuda"}`
+  - `POST /move {"moves": []}` -> `{"move":"e2e4","san":"e4","fen_after":
+    "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1",
+    "game_over":false,"outcome":null}`
+  - `POST /move {"moves": [], "top_k": 10, "depth": 2}` -> identical response
+    (confirms explicit defaults match implicit ones).
+- **CPU-only latency** (forced `device=torch.device("cpu")`, defaults
+  `top_k=10, depth=2`, 5 calls across a short self-play sequence on the dev
+  machine): **average 315.7 ms, max 460.9 ms** per `select_move` call.
+  Comfortably fast for a synchronous web request (well under 1 second), so
+  no tuning of the defaults is needed for CPU-only production hosting.
+  Model-loading time at startup (the cold-start-relevant number): **~48 ms
+  on CPU**, ~300 ms on CUDA (mostly CUDA context initialization, not model
+  size) -- negligible either way, even for an auto-sleeping/serverless
+  host.
+
 ## 2026-12-24 - Restructured scripts/ into an installable src/chess_agent package
 
 The old flat `scripts/` layout mixed data-pipeline, model-training, and

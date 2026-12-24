@@ -1,1 +1,2 @@
 pytest==9.2.0
+httpx==0.29.0  # test-only: required by fastapi.testclient.TestClient for tests/test_api.py
