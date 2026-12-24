@@ -1,6 +1,6 @@
 import chess
 
-from chess_dataset import ChessDataset
+from chess_agent.training.chess_dataset import ChessDataset
 
 
 def test_encode_board_shape():

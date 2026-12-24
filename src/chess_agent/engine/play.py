@@ -3,7 +3,7 @@ Simple interactive CLI to play against the trained agent (NN shortlist +
 shallow negamax search, see `agent.py`) from the terminal.
 
 Usage:
-    python scripts/play.py [--depth 2] [--top-k 10]
+    python -m chess_agent.engine.play [--depth 2] [--top-k 10]
 
 You'll be asked which color you want to play (default White). Enter moves
 in either SAN (e.g. `Nf3`, `O-O`, `exd5`) or UCI (e.g. `g1f3`, `e2e4`).
@@ -15,7 +15,7 @@ from pathlib import Path
 import chess
 import torch
 
-from agent import load_model, select_move
+from chess_agent.engine.agent import load_model, select_move
 
 
 def parse_move(board, text):
@@ -59,7 +59,7 @@ def main():
     parser.add_argument(
         "--checkpoint",
         default=str(
-            Path(__file__).resolve().parent.parent
+            Path(__file__).resolve().parent.parent.parent.parent
             / "checkpoints"
             / "best_model.pt"
         ),

@@ -5,7 +5,7 @@ import chess.pgn
 import json
 from pathlib import Path
 
-from time_class import classify_time_control
+from chess_agent.data.time_class import classify_time_control
 
 USERNAME = "01rishu"
 TIME_CLASS_CHOICES = ["bullet", "blitz", "rapid", "classical", "daily"]

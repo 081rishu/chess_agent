@@ -25,8 +25,8 @@ negamax, exactly like a classical chess engine's leaf evaluation.
 import chess
 import torch
 
-from chess_dataset import ChessDataset, PROMOTION_MAP
-from model import ChessMoveModel
+from chess_agent.training.chess_dataset import ChessDataset, PROMOTION_MAP
+from chess_agent.training.model import ChessMoveModel
 
 
 PIECE_VALUES = {

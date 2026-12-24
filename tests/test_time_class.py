@@ -1,6 +1,6 @@
 import pytest
 
-from time_class import classify_time_control
+from chess_agent.data.time_class import classify_time_control
 
 
 @pytest.mark.parametrize(

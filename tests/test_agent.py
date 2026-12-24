@@ -2,7 +2,7 @@ import chess
 import pytest
 import torch
 
-from agent import (
+from chess_agent.engine.agent import (
     evaluate_material,
     load_model,
     negamax,
@@ -104,7 +104,7 @@ def test_select_move_avoids_queen_hang_blunder(model):
     fen = "r1b1kb1r/ppp2ppp/8/4n3/8/2PP1Q2/P1P2P1P/R1B1KR2 w Qkq - 1 12"
     board = chess.Board(fen)
 
-    from agent import score_legal_moves
+    from chess_agent.engine.agent import score_legal_moves
 
     nn_top_move = score_legal_moves(model, board, DEVICE)[0][0]
     assert board.san(nn_top_move) == "Qxb7"  # confirms the NN still prefers the blunder

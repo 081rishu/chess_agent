@@ -1,9 +1,6 @@
 import json
 import subprocess
 import sys
-from pathlib import Path
-
-SCRIPT = Path(__file__).resolve().parent.parent / "scripts" / "split_dataset.py"
 
 
 def _make_positions(num_games=20, records_per_game=3):
@@ -28,7 +25,7 @@ def test_split_dataset_keeps_games_isolated(tmp_path):
     result = subprocess.run(
         [
             sys.executable,
-            str(SCRIPT),
+            "-m", "chess_agent.data.split_dataset",
             "--input", str(input_path),
             "--output", str(output_dir),
         ],

@@ -5,11 +5,11 @@ import torch
 import torch.nn as nn
 from torch.utils.data import DataLoader
 
-from chess_dataset import ChessDataset, chess_collate_fn
-from model import ChessMoveModel
+from chess_agent.training.chess_dataset import ChessDataset, chess_collate_fn
+from chess_agent.training.model import ChessMoveModel
 
 
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = Path(__file__).resolve().parent.parent.parent.parent
 DEVICE = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
 def main():

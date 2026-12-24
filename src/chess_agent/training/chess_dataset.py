@@ -167,7 +167,7 @@ def chess_collate_fn(batch):
 
 
 if __name__ == "__main__":
-    project_root = Path(__file__).resolve().parent.parent
+    project_root = Path(__file__).resolve().parent.parent.parent.parent
     train_path = project_root / "data/chess_data/splits/train.jsonl"
 
     dataset = ChessDataset(train_path)

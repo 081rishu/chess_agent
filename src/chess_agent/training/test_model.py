@@ -1,8 +1,8 @@
 
 import torch
 
-from chess_dataset import ChessDataset, chess_collate_fn
-from model import ChessMoveModel
+from chess_agent.training.chess_dataset import ChessDataset, chess_collate_fn
+from chess_agent.training.model import ChessMoveModel
 from torch.utils.data import DataLoader
 
 

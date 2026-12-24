@@ -4,6 +4,52 @@ Log of cleanup and improvement work on this repo. Dated entries, newest on
 top. This is a living doc - keep appending new entries rather than rewriting
 old ones.
 
+## 2026-12-24 - Restructured scripts/ into an installable src/chess_agent package
+
+The old flat `scripts/` layout mixed data-pipeline, model-training, and
+game-playing/inference code together in one directory, which was starting to
+get in the way now that an API layer (serving the trained agent to the
+portfolio site) is the next planned piece of work. Reorganized into a proper
+installable package with no behavior change: same checkpoint compatibility,
+same CLI behavior, same test results.
+
+- Moved (not renamed) every file under `scripts/` into
+  `src/chess_agent/{data,training,engine,benchmarks}/`:
+  - `data/`: `time_class.py`, `fetch_games.py`, `inspect_data.py`,
+    `prepare_dataset.py`, `validate_dataset.py`, `split_dataset.py`.
+  - `training/`: `chess_dataset.py`, `model.py`, `train.py`, `evaluate.py`,
+    `test_model.py`.
+  - `engine/`: `agent.py`, `play.py`.
+  - `benchmarks/`: `evaluate_maia.py`.
+  - Deleted the now-empty `scripts/` directory.
+- Fixed every intra-project import to the new absolute package path (e.g.
+  `from time_class import ...` -> `from chess_agent.data.time_class import
+  ...`) and every `Path(__file__)`-based repo-root resolution to account for
+  the new, one-level-deeper nesting (`train.py`'s `ROOT`, `evaluate.py`'s
+  `ROOT`, `chess_dataset.py`'s and `play.py`'s `__file__`-based paths: 2
+  hops -> 4 hops up from the file to the repo root).
+- Added `pyproject.toml` (setuptools, `src` layout, package name
+  `chess-agent`, no `dependencies` list — dependencies stay managed only via
+  `requirements.txt`/`requirements-dev.txt`) and installed the package
+  editable (`pip install -e . --no-deps`) so `import chess_agent...` and
+  `python -m chess_agent.<subpkg>.<module>` work from any CWD.
+- Updated `tests/` imports to the new `chess_agent.xxx.yyy` paths;
+  `test_split_dataset.py` now invokes `python -m
+  chess_agent.data.split_dataset` as a subprocess instead of a hardcoded
+  script path. Removed `pythonpath = scripts` from `pytest.ini` (no longer
+  needed with the editable install).
+- Updated `README.md`'s pipeline commands from `python scripts/X.py` to
+  `python -m chess_agent.<subpackage>.<module>`, and added the
+  `pip install -e . --no-deps` step to Setup.
+
+Verification: `pytest tests/` still passes all 19 tests; `test_model.py`
+smoke test still passes; `evaluate.py` reproduces the exact same test
+accuracy as before (top-1 18.32%, top-3 40.68%, top-5 51.27%, checkpoint
+epoch 9); a short debug run of `train.py` (3 train/val batches, 1 epoch,
+scratch checkpoint dir) completes with no import errors; `checkpoints/
+best_model.pt` is confirmed byte-for-byte unchanged (same md5, same mtime)
+by this restructuring.
+
 ## 2026-12-24 - Added shallow search on top of the model (scripts/agent.py)
 
 A prior self-play investigation found that pure greedy argmax on the
