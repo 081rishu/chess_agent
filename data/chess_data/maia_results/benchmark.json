@@ -1,0 +1,62 @@
+{
+  "830": {
+    "overall": {
+      "positions": 6614,
+      "top1": 52.36,
+      "top3": 78.52,
+      "top5": 89.23
+    },
+    "white": {
+      "positions": 3425,
+      "top1": 51.09,
+      "top3": 78.01,
+      "top5": 89.02
+    },
+    "black": {
+      "positions": 3189,
+      "top1": 53.72,
+      "top3": 79.05,
+      "top5": 89.46
+    }
+  },
+  "1200": {
+    "overall": {
+      "positions": 6614,
+      "top1": 54.41,
+      "top3": 80.13,
+      "top5": 90.69
+    },
+    "white": {
+      "positions": 3425,
+      "top1": 53.37,
+      "top3": 78.34,
+      "top5": 90.45
+    },
+    "black": {
+      "positions": 3189,
+      "top1": 55.53,
+      "top3": 82.06,
+      "top5": 90.94
+    }
+  },
+  "1500": {
+    "overall": {
+      "positions": 6614,
+      "top1": 53.67,
+      "top3": 79.97,
+      "top5": 90.6
+    },
+    "white": {
+      "positions": 3425,
+      "top1": 52.55,
+      "top3": 77.99,
+      "top5": 90.22
+    },
+    "black": {
+      "positions": 3189,
+      "top1": 54.88,
+      "top3": 82.09,
+      "top5": 91.0
+    }
+  }
+}

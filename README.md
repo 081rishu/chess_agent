@@ -1,0 +1,89 @@
+# chess_agent
+
+A small PyTorch pipeline that trains a chess move-prediction model on one
+person's own chess.com game history, to power a "play chess vs me" feature
+on a portfolio website. The model learns to imitate the moves the owner
+actually played, rather than to play strong chess.
+
+## Setup
+
+```bash
+python3 -m venv venv
+source venv/bin/activate
+pip install -r requirements.txt
+```
+
+For running the test suite, also install `requirements-dev.txt`
+(`pip install -r requirements-dev.txt`).
+
+## Pipeline
+
+Run from the repo root. The data and a trained checkpoint are already
+included under `data/` and `checkpoints/` (see below), so most visitors can
+skip straight to `evaluate.py` or `test_model.py`.
+
+1. `python scripts/fetch_games.py` - downloads all monthly PGN archives for
+   the owner's chess.com account via the public chess.com API.
+2. `python scripts/inspect_data.py` - prints summary stats on the raw PGN
+   (results, time controls/classes, openings, games per month).
+3. `python scripts/prepare_dataset.py` - converts the PGN games into
+   per-ply training examples (`data/chess_data/positions.jsonl`), one FEN +
+   move per position where it was the owner's turn. Supports `--time-class`
+   to keep only certain time controls (e.g. rapid).
+4. `python scripts/validate_dataset.py` - sanity-checks `positions.jsonl`
+   (valid FENs, legal moves, SAN consistency, duplicate/unique positions).
+5. `python scripts/split_dataset.py` - splits positions into
+   `train`/`val`/`test` under `data/chess_data/splits/`, grouped and
+   isolated by game and ordered chronologically.
+6. `python scripts/train.py` - trains `ChessMoveModel`, with early stopping
+   on validation loss, writing the best checkpoint to
+   `checkpoints/best_model.pt` and a per-epoch `training_log.csv`.
+7. `python scripts/evaluate.py` - reports top-1/3/5 move-prediction accuracy
+   of `checkpoints/best_model.pt` on the held-out test split.
+
+Each data script accepts `--input`/`--output` to override default paths; run
+any of them with `--help` for details.
+
+Also included:
+- `scripts/test_model.py` - a quick forward/backward smoke test of the model
+  architecture on a single batch.
+- `scripts/evaluate_maia.py` - an optional comparison of the trained model
+  against the external [Maia](https://maiachess.com/) engine on the same
+  test positions. Requires a separate local Maia install (not part of this
+  repo); skip it if you don't have one.
+
+## Data
+
+The data under `data/chess_data/` is the owner's real chess.com game
+history (raw monthly PGNs, the combined PGN, extracted positions, and
+train/val/test splits). About 98% of the games are rapid (10-minute) time
+control, with a small mix of blitz/bullet/daily. You don't need to run
+`fetch_games.py` yourself unless you want to retrain on different data.
+
+## Model
+
+`ChessMoveModel` (`scripts/model.py`) is a small CNN: a convolutional stem
+plus a few residual blocks produce a board embedding, which is combined with
+embeddings of each legal move's from-square, to-square, and promotion piece,
+then scored by a small MLP to pick among the legal candidate moves.
+
+Current checkpoint (`checkpoints/best_model.pt`, epoch 11) on the test split:
+
+| Metric | Accuracy |
+|---|---|
+| Top-1 | 21.17% |
+| Top-3 | 42.08% |
+| Top-5 | 53.21% |
+
+## Tests
+
+```bash
+pytest tests/
+```
+
+Covers time-control classification, board encoding, and game-level
+train/val/test isolation.
+
+## License
+
+MIT, see `LICENSE`.
