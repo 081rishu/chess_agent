@@ -79,14 +79,32 @@ rapid-only dataset) on the test split:
 | Top-3 | 40.68% |
 | Top-5 | 51.27% |
 
+## Playing against it
+
+Pure argmax on the model's move scores plays legal, "in style" moves but has
+no lookahead: in self-play testing it reached clearly winning positions and
+then shuffled into draws by repetition instead of finding checkmates, and
+occasionally hung pieces outright. `scripts/agent.py` adds a shallow search
+layer on top: the model first scores and ranks every legal move in one
+forward pass, then a classical alpha-beta negamax search (no neural-net
+calls, just material counting) looks a few plies ahead through only the
+model's top-K preferred moves to pick the best of them. This keeps the
+agent playing moves the model considers "in style" while letting it convert
+winning positions and dodge obvious blunders. It's a few-ply lookahead on
+top of a style model, not a strong chess engine.
+
+Play it interactively from the terminal with `python scripts/play.py`
+(`--depth` and `--top-k` to tune the search, defaults 2 and 10).
+
 ## Tests
 
 ```bash
 pytest tests/
 ```
 
-Covers time-control classification, board encoding, and game-level
-train/val/test isolation.
+Covers time-control classification, board encoding, game-level
+train/val/test isolation, and the search agent's negamax sign convention,
+mate-in-1 finding (both colors), and a known NN-blunder-avoidance case.
 
 ## License
 

@@ -4,6 +4,64 @@ Log of cleanup and improvement work on this repo. Dated entries, newest on
 top. This is a living doc - keep appending new entries rather than rewriting
 old ones.
 
+## 2026-12-24 - Added shallow search on top of the model (scripts/agent.py)
+
+A prior self-play investigation found that pure greedy argmax on the
+trained model's move scores plays legal, plausible moves but has NO
+lookahead: self-play games reached clearly winning positions and then
+drew by repetition instead of finding checkmates, and the model made real
+one-move blunders (e.g. hanging a queen with Qxb7 in a mid-game position).
+
+Added:
+- `scripts/agent.py`: `load_model`, `score_legal_moves` (one NN forward
+  pass per move decision, ranks all legal moves), `evaluate_material`
+  (material-only static eval), `negamax` (alpha-beta negamax, no
+  neural-net calls, standard sign convention relative to `board.turn`),
+  and `select_move` (NN narrows legal moves to a top-K shortlist,
+  `top_k=10` by default, then a `search_depth=2`-ply negamax search picks
+  the best of those K root moves — 3 total plies of lookahead including
+  the root move itself; ties broken in favor of the model's own ranking
+  to keep the "in style" behavior).
+- `scripts/play.py`: interactive terminal CLI to play against the agent
+  (SAN or UCI input, `--depth`/`--top-k` flags).
+- `tests/test_agent.py`: sign-convention checks (negamax score flips sign
+  with side-to-move on identical material), mate-in-1 found for both
+  colors, and a regression test for the specific Qxb7 queen-hang case
+  found below.
+
+Verification findings (checkpoint `best_model.pt`, CUDA, GTX 1650 Ti):
+- **Sign convention**: confirmed correct — with White up a queen,
+  `negamax(depth=0)` returns +9.0 when White is to move and -9.0 when
+  Black is to move on the identical position (same material, turn
+  flipped).
+- **Mate-in-1**: found correctly for both colors on constructed back-rank
+  mate positions (`Re8#` for White, `Re1#` for Black), both via raw
+  `negamax` root-move scan and via `select_move`.
+- **Blunder avoidance**: found a real position (by probing the model's
+  own argmax play) where the NN's #1-ranked move, `Qxb7`, hangs the queen
+  to `Bxb7`. `select_move` with `search_depth>=1` picks `Qe4` instead — a
+  safe alternative that was within the default `top_k=10` shortlist.
+- **Full games, before/after** (150-ply cap, same RNG seed, `top_k=10`,
+  `search_depth=2`):
+  - Self-play, pure argmax (before): drew by **threefold repetition at
+    ply 71**, despite reaching a winning position.
+  - Self-play, with search (after): **checkmate (White wins) at ply 91**.
+  - Agent (White) vs. uniform-random (Black), pure argmax (before): hit
+    the **150-ply cap with no decision** (never converted the completely
+    winning position against random moves).
+  - Agent (White) vs. uniform-random (Black), with search (after):
+    **checkmate (White wins) at ply 83**.
+  - No illegal moves produced in any game, before or after.
+- **Timing**: `select_move` (`top_k=10`, `search_depth=2`) averaged
+  **~475 ms/move** (max ~1740 ms) across both post-search games on CUDA.
+  That's usable for a turn-based "play vs me" web feature but too slow
+  for anything real-time; `--top-k`/`--depth` are exposed as CLI flags on
+  `play.py` so they can be tuned down (e.g. `top_k=6`, `depth=1`) if move
+  latency needs to come down for the portfolio-site integration.
+
+Docs: added a "Playing against it" section to `README.md` describing the
+search approach and `scripts/play.py`.
+
 ## 2026-12-24 - Rebuilt dataset rapid-only and retrained
 
 The owner decided a stylistically consistent, single-time-control dataset
